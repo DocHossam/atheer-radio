@@ -6,6 +6,7 @@ import '../core/app_theme.dart';
 import '../models/media_models.dart';
 import '../providers/app_provider.dart';
 import '../widgets/media_artwork.dart';
+import '../widgets/ui_kit.dart';
 
 class TvPlayerScreen extends StatefulWidget {
   final TvChannel channel;
@@ -103,8 +104,10 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isFav = app.isTvFavorite(_currentChannel.id);
     final channels = app.allTvChannels;
+    final tint = AppColors.categoryAccent(_currentChannel.category);
 
     final videoWidget = GestureDetector(
       onTap: () => setState(() => _showControls = !_showControls),
@@ -203,21 +206,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
                           icon: Icon(_isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
                         ),
                         const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.liveRed,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            app.s.live,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
+                        LiveBadge(label: app.s.live, solid: true, fontSize: 9.5),
                         const Spacer(),
                         IconButton(
                           color: Colors.white,
@@ -264,15 +253,31 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           videoWidget,
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  tint.withValues(alpha: isDark ? 0.14 : 0.08),
+                  isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                ],
+              ),
+              border: Border(
+                bottom: BorderSide(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                ),
+              ),
+            ),
             child: Row(
               children: [
                 MediaArtwork(
                   imageUrl: _currentChannel.logoUrl,
                   fallbackLabel: _currentChannel.name,
-                  size: 48,
-                  borderRadius: 12,
+                  size: 50,
+                  borderRadius: 13,
+                  category: _currentChannel.category,
                   fallbackIcon: Icons.live_tv_rounded,
                 ),
                 const SizedBox(width: 12),
@@ -282,12 +287,21 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
                     children: [
                       Text(
                         _currentChannel.name,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${app.s.categoryLabel(_currentChannel.category)} • ${_currentChannel.quality}',
-                        style: const TextStyle(color: AppColors.darkTextSecondary, fontSize: 12.5),
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          LiveBadge(label: app.s.live, fontSize: 9.5),
+                          MetaPill(
+                            label: app.s.categoryLabel(_currentChannel.category),
+                            color: tint,
+                          ),
+                          MetaPill(label: _currentChannel.quality, color: AppColors.indigo),
+                        ],
                       ),
                     ],
                   ),
@@ -295,69 +309,84 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
               ],
             ),
           ),
-          const Divider(height: 1),
-          Padding(
+          AtheerSectionHeader(
+            title: app.s.channelList,
+            accentColor: AppColors.liveRed,
+            badgeText: '${channels.length}',
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Text(
-              app.s.channelList,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-            ),
           ),
           Expanded(
             child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
               itemCount: channels.length,
               itemBuilder: (context, idx) {
                 final ch = channels[idx];
                 final active = ch.id == _currentChannel.id;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: active ? AppColors.accent : Theme.of(context).dividerColor,
-                      width: active ? 1.5 : 1,
-                    ),
-                  ),
-                  child: ListTile(
-                    onTap: () => _switchChannel(ch),
-                    leading: MediaArtwork(
-                      imageUrl: ch.logoUrl,
-                      fallbackLabel: ch.name,
-                      size: 42,
-                      borderRadius: 10,
-                      fallbackIcon: Icons.tv_rounded,
-                    ),
-                    title: Text(
-                      ch.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: active ? AppColors.accent : null,
+                final chTint = AppColors.categoryAccent(ch.category);
+                return PressScale(
+                  onTap: () => _switchChannel(ch),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      border: Border.all(
+                        color: active
+                            ? chTint.withValues(alpha: 0.7)
+                            : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                        width: active ? 1.5 : 1,
                       ),
                     ),
-                    subtitle: Text(
-                      app.s.categoryLabel(ch.category),
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    trailing: active
-                        ? Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: AppColors.liveRed.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              app.s.live,
-                              style: const TextStyle(
-                                color: AppColors.liveRed,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
+                    child: Row(
+                      children: [
+                        MediaArtwork(
+                          imageUrl: ch.logoUrl,
+                          fallbackLabel: ch.name,
+                          size: 44,
+                          borderRadius: 11,
+                          category: ch.category,
+                          fallbackIcon: Icons.tv_rounded,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ch.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                  color: active ? chTint : null,
+                                ),
                               ),
-                            ),
-                          )
-                        : const Icon(Icons.play_circle_outline_rounded),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${app.s.categoryLabel(ch.category)} • ${app.s.countryLabel(ch.countryCode)}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: isDark
+                                      ? AppColors.darkTextSecondary
+                                      : AppColors.lightTextSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (active)
+                          LiveBadge(label: app.s.live, fontSize: 9.5)
+                        else
+                          Icon(
+                            Icons.play_circle_outline_rounded,
+                            color: isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.lightTextSecondary,
+                          ),
+                      ],
+                    ),
                   ),
                 );
               },

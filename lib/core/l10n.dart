@@ -34,6 +34,14 @@ class AppStrings {
   String get streamError => tr('تعذر تشغيل البث. تحقق من الرابط أو الإنترنت.', 'Could not play stream. Check the URL or connection.');
   String get loading => tr('جاري التحميل...', 'Loading...');
   String get noResults => tr('لا توجد نتائج مطابقة', 'No matching results');
+  String get noResultsHint => tr('جرّب تغيير كلمات البحث أو إزالة الفلاتر', 'Try changing your search or clearing filters');
+  String get clearFilters => tr('مسح الفلاتر', 'Clear filters');
+  String get exploreByCategory => tr('تصفّح حسب التصنيف', 'Browse by Category');
+  String stationsCount(int count) => tr('$count إذاعة', '$count stations');
+  String channelsCount(int count) => tr('$count قناة', '$count channels');
+  String showsCount(int count) => tr('$count بودكاست', '$count shows');
+  String get liveNowBadge => tr('بث مباشر الآن', 'LIVE NOW');
+  String get quickPlay => tr('استمع الآن', 'Listen Now');
   String get done => tr('تم', 'Done');
   String get importBtn => tr('استيراد', 'Import');
   String get close => tr('إغلاق', 'Close');
@@ -61,12 +69,22 @@ class AppStrings {
         return tr('الكل', 'All');
       case 'quran':
         return tr('قرآن كريم', 'Quran');
+      case 'drama':
+        return tr('دراما ومسرح', 'Drama & Theatre');
+      case 'films':
+        return tr('أفلام وسينما', 'Classic Films');
+      case 'audio_tv':
+        return tr('تلفزيون مسموع', 'Audio TV');
+      case 'tarab':
+        return tr('طرب وزمن جميل', 'Tarab & Classics');
       case 'news':
         return tr('أخبار', 'News');
       case 'music':
         return tr('موسيقى', 'Music');
       case 'sports':
         return tr('رياضة', 'Sports');
+      case 'kids':
+        return tr('أطفال', 'Kids');
       case 'talk':
         return tr('منوعات وحوار', 'Talk');
       case 'culture':
@@ -83,6 +101,37 @@ class AppStrings {
         return tr('عام', 'General');
       default:
         return key;
+    }
+  }
+
+  String languageLabel(String code) {
+    switch (code.toLowerCase()) {
+      case 'ar':
+      case 'arabic':
+        return tr('عربي', 'AR');
+      case 'en':
+      case 'english':
+        return tr('إنجليزي', 'EN');
+      case 'fr':
+      case 'french':
+        return tr('فرنسي', 'FR');
+      case 'de':
+      case 'german':
+        return tr('ألماني', 'DE');
+      case 'es':
+      case 'spanish':
+        return tr('إسباني', 'ES');
+      case 'tr':
+      case 'turkish':
+        return tr('تركي', 'TR');
+      case 'it':
+      case 'italian':
+        return tr('إيطالي', 'IT');
+      case 'ru':
+      case 'russian':
+        return tr('روسي', 'RU');
+      default:
+        return code.isEmpty ? '' : code.toUpperCase();
     }
   }
 
@@ -104,6 +153,28 @@ class AppStrings {
         return tr('لبنان', 'Lebanon');
       case 'QA':
         return tr('قطر', 'Qatar');
+      case 'KW':
+        return tr('الكويت', 'Kuwait');
+      case 'BH':
+        return tr('البحرين', 'Bahrain');
+      case 'OM':
+        return tr('عُمان', 'Oman');
+      case 'TN':
+        return tr('تونس', 'Tunisia');
+      case 'DZ':
+        return tr('الجزائر', 'Algeria');
+      case 'IQ':
+        return tr('العراق', 'Iraq');
+      case 'PS':
+        return tr('فلسطين', 'Palestine');
+      case 'SY':
+        return tr('سوريا', 'Syria');
+      case 'SD':
+        return tr('السودان', 'Sudan');
+      case 'LY':
+        return tr('ليبيا', 'Libya');
+      case 'YE':
+        return tr('اليمن', 'Yemen');
       case 'GB':
         return tr('بريطانيا', 'UK');
       case 'FR':
@@ -112,6 +183,32 @@ class AppStrings {
         return tr('ألمانيا', 'Germany');
       case 'US':
         return tr('أمريكا', 'USA');
+      case 'CA':
+        return tr('كندا', 'Canada');
+      case 'ES':
+        return tr('إسبانيا', 'Spain');
+      case 'IT':
+        return tr('إيطاليا', 'Italy');
+      case 'TR':
+        return tr('تركيا', 'Turkey');
+      case 'NL':
+        return tr('هولندا', 'Netherlands');
+      case 'CH':
+        return tr('سويسرا', 'Switzerland');
+      case 'RU':
+        return tr('روسيا', 'Russia');
+      case 'AU':
+        return tr('أستراليا', 'Australia');
+      case 'BE':
+        return tr('بلجيكا', 'Belgium');
+      case 'HR':
+        return tr('كرواتيا', 'Croatia');
+      case 'NO':
+        return tr('النرويج', 'Norway');
+      case 'PL':
+        return tr('بولندا', 'Poland');
+      case 'SE':
+        return tr('السويد', 'Sweden');
       case 'INT':
         return tr('عالمي', 'International');
       default:
@@ -191,10 +288,88 @@ class AppStrings {
 
   // Backup & Restore
   String get backupRestore => tr('النسخ الاحتياطي والاستعادة', 'Backup & Restore');
-  String get exportBackup => tr('تصدير نسخة (نسخ JSON)', 'Export Backup (Copy JSON)');
+  String get exportBackup => tr('مشاركة نسخة احتياطية (JSON)', 'Share Backup (JSON)');
+  String get copyBackupJson => tr('نسخ JSON إلى الحافظة', 'Copy JSON to Clipboard');
+  String get backupShareSubject => tr('نسخة احتياطية - أثير راديو', 'Atheer Radio Backup');
+  String get backupShareFailed => tr('تعذر مشاركة النسخة الاحتياطية', 'Could not share backup');
   String get importBackup => tr('استعادة من نسخة JSON', 'Restore from JSON');
   String get backupCopied => tr('تم نسخ النسخة الاحتياطية إلى الحافظة', 'Backup copied to clipboard');
   String get backupRestored => tr('تمت استعادة البيانات بنجاح', 'Backup restored successfully');
   String get backupInvalid => tr('صيغة النسخة الاحتياطية غير صحيحة', 'Invalid backup JSON format');
   String get pasteBackupHint => tr('الصق نص النسخة الاحتياطية JSON هنا...', 'Paste your JSON backup here...');
+
+  // Alarm Clock
+  String get alarmClock => tr('منبّه الراديو', 'Radio Alarm');
+  String get alarmSubtitle => tr('شغّل إذاعتك المفضلة تلقائياً في وقت محدد', 'Auto-play a chosen station at a set time');
+  String get addAlarm => tr('إضافة منبّه', 'Add Alarm');
+  String get editAlarm => tr('تعديل المنبّه', 'Edit Alarm');
+  String get noAlarms => tr('لا توجد منبّهات محفوظة بعد', 'No alarms set yet');
+  String get noAlarmsHint => tr('أضف منبّهاً للاستيقاظ على إذاعتك المفضلة', 'Add an alarm to wake up to your favorite station');
+  String get alarmTime => tr('وقت المنبّه', 'Alarm Time');
+  String get selectStation => tr('اختر الإذاعة', 'Select Station');
+  String get chooseStationHint => tr('اختر إذاعة من المفضلة أو المميزة', 'Pick a station from favorites or featured');
+  String get repeatDaily => tr('تكرار يومياً', 'Repeat Daily');
+  String get oneTime => tr('مرة واحدة', 'One time');
+  String get daily => tr('يومياً', 'Daily');
+  String get alarmEnabled => tr('المنبّه مفعّل', 'Alarm enabled');
+  String get alarmDisabled => tr('المنبّه متوقف', 'Alarm disabled');
+  String get alarmDeleted => tr('تم حذف المنبّه', 'Alarm deleted');
+  String get alarmSaved => tr('تم حفظ المنبّه', 'Alarm saved');
+  String get alarmNotifTitle => tr('منبّه أثير راديو', 'Atheer Radio Alarm');
+  String alarmNotifBody(String stationName) =>
+      tr('حان وقت الاستماع إلى $stationName', 'Time to listen to $stationName');
+  String alarmNextIn(String remaining) => tr('التالي خلال $remaining', 'Next in $remaining');
+  String get alarmExactPermissionNote => tr(
+        'قد يلزم السماح بالإشعارات والتنبيهات الدقيقة من إعدادات أندرويد.',
+        'Allow notifications & exact alarms in Android settings for best accuracy.',
+      );
+  String get alarmFavoriteStations => tr('من المفضلة', 'Favorites');
+  String get alarmFeaturedStations => tr('إذاعات مميزة ومضافة', 'Featured & Custom');
+  String get alarmStationRequired => tr('يرجى اختيار إذاعة للمنبّه', 'Please select a station for the alarm');
+  String get alarmRinging => tr('تم تشغيل منبّه الراديو', 'Radio alarm started');
+
+  // Live Radio Recording
+  String get record => tr('تسجيل', 'Record');
+  String get stopRecording => tr('إيقاف التسجيل', 'Stop Rec');
+  String get recording => tr('جاري التسجيل...', 'Recording...');
+  String get recordings => tr('التسجيلات المحفوظة', 'Saved Recordings');
+  String get recordingsShort => tr('التسجيلات', 'Recordings');
+  String get noRecordings => tr('لا توجد تسجيلات بعد', 'No recordings yet');
+  String get recordingSaved => tr('تم حفظ التسجيل في المكتبة', 'Recording saved to Library');
+  String get recordingFailed => tr('تعذر تسجيل البث المباشر', 'Could not record live stream');
+  String get recordingDeleted => tr('تم حذف التسجيل', 'Recording deleted');
+  String get recordingStopFirst => tr('أوقف التسجيل الحالي أولاً', 'Stop the active recording first');
+  String recordingOf(String stationName) => tr('تسجيل: $stationName', 'Rec: $stationName');
+  String get localRecording => tr('تسجيل محلي', 'Local Recording');
+
+  // Live Data Usage Meter
+  String get dataUsage => tr('استهلاك البيانات', 'Data Usage');
+  String get dataUsageSession => tr('الجلسة', 'Session');
+  String get dataUsageStation => tr('هذه المحطة', 'This stream');
+  String get dataUsageBitrate => tr('الجودة', 'Bitrate');
+  String get dataUsagePerHour => tr('متوقع/ساعة', 'Est./hour');
+  String get dataUsageToday => tr('اليوم', 'Today');
+  String get dataUsageTotal => tr('الإجمالي', 'Total');
+  String get dataUsageEstimated => tr('تقديري', 'Est.');
+  String get dataUsageEstimatedNote => tr(
+        'الاستهلاك تقديري بناءً على معدل البت ووقت التشغيل الفعلي.',
+        'Usage is estimated from bitrate and active playing time.',
+      );
+  String get dataUsageIcyNote => tr(
+        'معدل البت مباشر من البث (ICY)، وحجم البيانات تقديري.',
+        'Bitrate is live from stream (ICY); MB consumed is estimated.',
+      );
+  String get dataUsageOffline => tr('تشغيل محلي • 0 بيانات', 'Offline playback • 0 data');
+  String get dataUsageResetStation => tr('تصفير المحطة', 'Reset stream');
+  String get dataUsageResetAll => tr('تصفير الإحصائيات', 'Reset stats');
+  String get dataUsageResetConfirm => tr(
+        'هل تريد تصفير إحصائيات استهلاك البيانات اليومية والإجمالية؟',
+        'Reset daily and total data-usage stats?',
+      );
+  String get dataUsageResetDone => tr('تم تصفير عداد البيانات', 'Data usage reset');
+  String get reset => tr('تصفير', 'Reset');
+  String get kbpsUnit => 'kbps';
+
+  // Splash
+  String get splashLoading => tr('جاري تجهيز البث...', 'Preparing your broadcast...');
 }

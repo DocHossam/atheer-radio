@@ -5,6 +5,7 @@ import '../data/seed_data.dart';
 import '../providers/app_provider.dart';
 import '../widgets/add_media_sheet.dart';
 import '../widgets/media_artwork.dart';
+import '../widgets/ui_kit.dart';
 import 'podcast_detail_screen.dart';
 
 class PodcastsScreen extends StatefulWidget {
@@ -28,8 +29,9 @@ class _PodcastsScreenState extends State<PodcastsScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final allPodcasts = app.allPodcasts;
 
-    final baseList = app.hasSearchedPodcasts ? app.searchedPodcasts : app.allPodcasts;
+    final baseList = app.hasSearchedPodcasts ? app.searchedPodcasts : allPodcasts;
     final shows = baseList.where((p) {
       if (app.hasSearchedPodcasts || _selectedCategory == 'all') return true;
       return p.genre == _selectedCategory;
@@ -37,12 +39,18 @@ class _PodcastsScreenState extends State<PodcastsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(app.s.navPodcasts),
+        title: Row(
+          children: [
+            Text(app.s.navPodcasts),
+            const SizedBox(width: 8),
+            MetaPill(label: '${shows.length}', color: AppColors.indigo),
+          ],
+        ),
         actions: [
           TextButton.icon(
             onPressed: () => AddMediaSheet.show(context, initialTab: 3),
             icon: const Icon(Icons.rss_feed_rounded, size: 18),
-            label: Text(app.s.addRss, style: const TextStyle(fontWeight: FontWeight.w700)),
+            label: Text(app.s.addRss, style: const TextStyle(fontWeight: FontWeight.w800)),
             style: TextButton.styleFrom(foregroundColor: AppColors.accent),
           ),
         ],
@@ -50,10 +58,11 @@ class _PodcastsScreenState extends State<PodcastsScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
             child: TextField(
               controller: _searchCtrl,
               textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
               onSubmitted: (q) => app.searchPodcasts(q),
               decoration: InputDecoration(
                 hintText: app.s.searchPodcastHint,
@@ -80,7 +89,7 @@ class _PodcastsScreenState extends State<PodcastsScreen> {
           ),
           if (!app.hasSearchedPodcasts) ...[
             SizedBox(
-              height: 42,
+              height: 40,
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 scrollDirection: Axis.horizontal,
@@ -89,97 +98,162 @@ class _PodcastsScreenState extends State<PodcastsScreen> {
                 itemBuilder: (context, i) {
                   final cat = SeedData.podcastCategories[i];
                   final selected = _selectedCategory == cat;
-                  return ChoiceChip(
-                    label: Text(app.s.categoryLabel(cat)),
+                  final count = cat == 'all'
+                      ? allPodcasts.length
+                      : allPodcasts.where((p) => p.genre == cat).length;
+                  return AtheerCategoryChip(
+                    label: app.s.categoryLabel(cat),
+                    icon: AppColors.categoryIcon(cat),
                     selected: selected,
-                    labelStyle: TextStyle(color: selected ? Colors.white : null, fontSize: 12),
-                    onSelected: (_) => setState(() => _selectedCategory = cat),
+                    activeColor: cat == 'all' ? AppColors.indigo : AppColors.categoryAccent(cat),
+                    count: count,
+                    onTap: () => setState(() => _selectedCategory = cat),
                   );
                 },
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
           ],
           Expanded(
             child: app.isSearchingPodcasts
                 ? const Center(child: CircularProgressIndicator(color: AppColors.accent))
                 : app.podcastSearchError != null
-                    ? Center(child: Text(app.podcastSearchError!))
+                    ? AtheerEmptyState(
+                        icon: Icons.rss_feed_rounded,
+                        title: app.podcastSearchError!,
+                        color: AppColors.liveRed,
+                        actionLabel: app.s.retry,
+                        onAction: () => app.searchPodcasts(_searchCtrl.text),
+                      )
                     : shows.isEmpty
-                        ? Center(child: Text(app.s.noResults))
+                        ? AtheerEmptyState(
+                            icon: Icons.podcasts_rounded,
+                            title: app.s.noResults,
+                            subtitle: app.s.noResultsHint,
+                            color: AppColors.indigo,
+                            actionLabel: app.s.clearFilters,
+                            onAction: () {
+                              _searchCtrl.clear();
+                              setState(() => _selectedCategory = 'all');
+                              app.searchPodcasts('');
+                            },
+                          )
                         : GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+                            padding: const EdgeInsets.fromLTRB(
+                              16,
+                              4,
+                              16,
+                              AppSpacing.bottomPlayerClearance,
+                            ),
                             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              mainAxisSpacing: 14,
+                              mainAxisSpacing: 12,
                               crossAxisSpacing: 12,
-                              childAspectRatio: 0.78,
+                              childAspectRatio: 0.76,
                             ),
                             itemCount: shows.length,
                             itemBuilder: (context, i) {
                               final pod = shows[i];
                               final followed = app.isPodcastFollowed(pod.id);
-                              return Card(
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => PodcastDetailScreen(show: pod),
+                              final tint = AppColors.categoryAccent(pod.genre);
+                              return PressScale(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PodcastDetailScreen(show: pod),
+                                  ),
+                                ),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                                    borderRadius: BorderRadius.circular(AppRadii.lg),
+                                    border: Border.all(
+                                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
                                     ),
                                   ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(10),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                          child: Center(
-                                            child: MediaArtwork(
-                                              imageUrl: pod.artworkUrl,
-                                              fallbackLabel: pod.title,
-                                              size: 136,
-                                              borderRadius: 16,
-                                              fallbackIcon: Icons.podcasts_rounded,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 10),
-                                        Text(
-                                          pod.title,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Row(
+                                  padding: const EdgeInsets.all(10),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Stack(
                                           children: [
-                                            Expanded(
-                                              child: Text(
-                                                pod.author,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: isDark
-                                                      ? AppColors.darkTextSecondary
-                                                      : AppColors.lightTextSecondary,
+                                            Center(
+                                              child: MediaArtwork(
+                                                imageUrl: pod.artworkUrl,
+                                                fallbackLabel: pod.title,
+                                                size: 142,
+                                                borderRadius: 15,
+                                                category: pod.genre,
+                                                fallbackIcon: Icons.podcasts_rounded,
+                                              ),
+                                            ),
+                                            Positioned(
+                                              left: 6,
+                                              bottom: 6,
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 7,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black.withValues(alpha: 0.65),
+                                                  borderRadius:
+                                                      BorderRadius.circular(AppRadii.pill),
+                                                ),
+                                                child: Text(
+                                                  app.s.categoryLabel(pod.genre),
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                             if (followed)
-                                              const Icon(
-                                                Icons.bookmark_rounded,
-                                                size: 16,
-                                                color: AppColors.teal,
+                                              Positioned(
+                                                right: 6,
+                                                top: 6,
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(5),
+                                                  decoration: const BoxDecoration(
+                                                    color: AppColors.teal,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: const Icon(
+                                                    Icons.bookmark_rounded,
+                                                    size: 13,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
                                               ),
                                           ],
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        pod.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                          height: 1.25,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        pod.author,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: tint,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               );

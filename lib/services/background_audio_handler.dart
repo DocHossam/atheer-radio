@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 /// notifications, lock screen controls, and Bluetooth/headset buttons.
 class AtheerAudioHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer player = AudioPlayer();
+  MediaItem? _currentMediaItem;
 
   AtheerAudioHandler() {
     player.playbackEventStream.map(_transformEvent).pipe(playbackState);
@@ -46,15 +47,30 @@ class AtheerAudioHandler extends BaseAudioHandler with SeekHandler {
     String artworkUrl = '',
     Duration? duration,
   }) async {
-    mediaItem.add(
-      MediaItem(
-        id: id,
-        title: title,
-        artist: subtitle,
-        duration: duration,
-        artUri: artworkUrl.startsWith('http') ? Uri.tryParse(artworkUrl) : null,
-      ),
+    final item = MediaItem(
+      id: id,
+      title: title,
+      artist: subtitle,
+      displaySubtitle: subtitle,
+      duration: duration,
+      artUri: artworkUrl.startsWith('http') ? Uri.tryParse(artworkUrl) : null,
     );
+    _currentMediaItem = item;
+    mediaItem.add(item);
+  }
+
+  /// Updates the notification/lock-screen subtitle (e.g. live MB + kbps)
+  /// without replacing artwork or duration.
+  Future<void> updateNowPlayingSubtitle(String subtitle) async {
+    final current = _currentMediaItem;
+    if (current == null) return;
+    if (current.artist == subtitle && current.displaySubtitle == subtitle) return;
+    final updated = current.copyWith(
+      artist: subtitle,
+      displaySubtitle: subtitle,
+    );
+    _currentMediaItem = updated;
+    mediaItem.add(updated);
   }
 
   @override
@@ -65,6 +81,7 @@ class AtheerAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
+    _currentMediaItem = null;
     await player.stop();
     await super.stop();
   }

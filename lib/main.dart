@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'core/app_theme.dart';
 import 'providers/app_provider.dart';
-import 'screens/home_shell.dart';
+import 'screens/splash_screen.dart';
+import 'services/alarm_service.dart';
 import 'services/api_service.dart';
 import 'services/audio_controller.dart';
 import 'services/background_audio_handler.dart';
+import 'services/backup_share_service.dart';
 import 'services/download_service.dart';
+import 'services/recording_service.dart';
 import 'services/storage_service.dart';
 
 Future<void> main() async {
@@ -35,6 +38,10 @@ Future<void> main() async {
   final api = ApiService();
   final downloads = DownloadService();
   final audio = AudioController(handler: audioHandler);
+  final alarmService = AlarmService();
+  await alarmService.init();
+  final recording = RecordingService();
+  final backupShare = BackupShareService();
 
   runApp(
     ChangeNotifierProvider(
@@ -43,6 +50,9 @@ Future<void> main() async {
         api: api,
         audio: audio,
         downloads: downloads,
+        alarmService: alarmService,
+        recording: recording,
+        backupShare: backupShare,
       ),
       child: const AtheerApp(),
     ),
@@ -68,7 +78,7 @@ class AtheerApp extends StatelessWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: const HomeShell(),
+      home: const SplashScreen(),
     );
   }
 }

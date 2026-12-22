@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../core/app_theme.dart';
 
 class MediaArtwork extends StatelessWidget {
   final String imageUrl;
@@ -8,6 +9,8 @@ class MediaArtwork extends StatelessWidget {
   final double borderRadius;
   final IconData fallbackIcon;
   final List<Color>? gradientColors;
+  final String? category;
+  final bool showBorder;
 
   const MediaArtwork({
     super.key,
@@ -17,11 +20,16 @@ class MediaArtwork extends StatelessWidget {
     this.borderRadius = 14,
     this.fallbackIcon = Icons.radio_rounded,
     this.gradientColors,
+    this.category,
+    this.showBorder = true,
   });
 
   List<Color> _pickGradient(String seed) {
     if (gradientColors != null && gradientColors!.length >= 2) {
       return gradientColors!;
+    }
+    if (category != null && category!.isNotEmpty && category != 'all') {
+      return AppColors.categoryGradient(category!);
     }
     const palettes = [
       [Color(0xFFFF6B35), Color(0xFFD63E6C)],
@@ -40,6 +48,10 @@ class MediaArtwork extends StatelessWidget {
     final colors = _pickGradient(fallbackLabel);
     final trimmed = fallbackLabel.trim();
     final initial = trimmed.isNotEmpty ? trimmed.characters.first.toUpperCase() : '';
+    final iconToShow = (category != null && category!.isNotEmpty && fallbackIcon == Icons.radio_rounded)
+        ? AppColors.categoryIcon(category!)
+        : fallbackIcon;
+
     return Container(
       width: size,
       height: size,
@@ -50,28 +62,70 @@ class MediaArtwork extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(borderRadius),
+        border: showBorder
+            ? Border.all(color: Colors.white.withValues(alpha: 0.16), width: 1)
+            : null,
       ),
-      alignment: Alignment.center,
-      child: initial.isNotEmpty && size >= 44
-          ? Column(
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Soft sheen highlight in top corner
+          Positioned(
+            top: -size * 0.28,
+            right: -size * 0.28,
+            child: Container(
+              width: size * 0.85,
+              height: size * 0.85,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.14),
+              ),
+            ),
+          ),
+          // Decorative subtle wave ring for large artworks
+          if (size >= 100)
+            Container(
+              width: size * 0.72,
+              height: size * 0.72,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  width: 1.5,
+                ),
+              ),
+            ),
+          // Center icon / monogram
+          if (initial.isNotEmpty && size >= 64)
+            Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(fallbackIcon, color: Colors.white.withValues(alpha: 0.92), size: size * 0.36),
-                if (size >= 64) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    initial,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      fontWeight: FontWeight.w800,
-                      fontSize: size * 0.2,
-                      height: 1.0,
-                    ),
+                Icon(
+                  iconToShow,
+                  color: Colors.white.withValues(alpha: 0.95),
+                  size: size * 0.34,
+                ),
+                SizedBox(height: size * 0.03),
+                Text(
+                  initial,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    fontWeight: FontWeight.w900,
+                    fontSize: size * 0.19,
+                    height: 1.0,
                   ),
-                ],
+                ),
               ],
             )
-          : Icon(fallbackIcon, color: Colors.white, size: size * 0.45),
+          else
+            Icon(
+              iconToShow,
+              color: Colors.white.withValues(alpha: 0.95),
+              size: size * 0.44,
+            ),
+        ],
+      ),
     );
   }
 
@@ -81,13 +135,22 @@ class MediaArtwork extends StatelessWidget {
     if (trimmed.isEmpty || !trimmed.startsWith('http')) {
       return _fallback();
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: showBorder
+            ? Border.all(color: Colors.white.withValues(alpha: 0.12), width: 0.8)
+            : null,
+      ),
+      clipBehavior: Clip.antiAlias,
       child: CachedNetworkImage(
         imageUrl: trimmed,
         width: size,
         height: size,
         fit: BoxFit.cover,
+        fadeInDuration: const Duration(milliseconds: 220),
         placeholder: (_, _) => _fallback(),
         errorWidget: (_, _, _) => _fallback(),
       ),

@@ -28,7 +28,7 @@ class _EqualizerBarsState extends State<EqualizerBars> with SingleTickerProvider
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 950),
     );
     if (widget.isPlaying) {
       _controller.repeat();
@@ -53,6 +53,7 @@ class _EqualizerBarsState extends State<EqualizerBars> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
+    final barWidth = widget.height >= 20 ? 3.4 : 2.8;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
@@ -63,16 +64,25 @@ class _EqualizerBarsState extends State<EqualizerBars> with SingleTickerProvider
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: List.generate(widget.barCount, (i) {
+              final wave = (sin(t + i * 1.35) + 1) / 2;
+              final secondary = (cos(t * 2 + i * 0.9) + 1) / 2;
               final factor = widget.isPlaying
-                  ? 0.25 + 0.75 * ((sin(t + i * 1.4) + 1) / 2)
-                  : 0.22;
+                  ? (0.22 + 0.52 * wave + 0.26 * secondary).clamp(0.2, 1.0)
+                  : 0.24;
               return Container(
-                width: 3,
+                width: barWidth,
                 height: widget.height * factor,
                 margin: const EdgeInsets.symmetric(horizontal: 1.3),
                 decoration: BoxDecoration(
-                  color: widget.color,
-                  borderRadius: BorderRadius.circular(3),
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [
+                      widget.color,
+                      widget.color.withValues(alpha: 0.72),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(barWidth),
                 ),
               );
             }),

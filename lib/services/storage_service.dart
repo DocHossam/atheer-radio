@@ -87,6 +87,25 @@ class StorageService {
       _prefs.setStringList(_kCompletedEpisodes, ids.toList());
 
   static const _kDownloads = 'atheer_downloads';
+  static const _kAlarms = 'atheer_alarms';
+  static const _kRecordings = 'atheer_recordings';
+  static const _kDataUsageDailyDate = 'atheer_usage_daily_date';
+  static const _kDataUsageDailyBytes = 'atheer_usage_daily_bytes';
+  static const _kDataUsageTotalBytes = 'atheer_usage_total_bytes';
+
+  String getDataUsageDailyDate() => _prefs.getString(_kDataUsageDailyDate) ?? '';
+  double getDataUsageDailyBytes() => _prefs.getDouble(_kDataUsageDailyBytes) ?? 0.0;
+  double getDataUsageTotalBytes() => _prefs.getDouble(_kDataUsageTotalBytes) ?? 0.0;
+
+  Future<void> saveDataUsage({
+    required String dailyDate,
+    required double dailyBytes,
+    required double totalBytes,
+  }) async {
+    await _prefs.setString(_kDataUsageDailyDate, dailyDate);
+    await _prefs.setDouble(_kDataUsageDailyBytes, dailyBytes);
+    await _prefs.setDouble(_kDataUsageTotalBytes, totalBytes);
+  }
 
   List<DownloadedEpisode> getDownloads() {
     final raw = _prefs.getStringList(_kDownloads) ?? [];
@@ -97,6 +116,26 @@ class StorageService {
 
   Future<void> saveDownloads(List<DownloadedEpisode> items) =>
       _prefs.setStringList(_kDownloads, items.map((e) => jsonEncode(e.toJson())).toList());
+
+  List<RadioAlarm> getAlarms() {
+    final raw = _prefs.getStringList(_kAlarms) ?? [];
+    return raw
+        .map((e) => RadioAlarm.fromJson(jsonDecode(e) as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> saveAlarms(List<RadioAlarm> items) =>
+      _prefs.setStringList(_kAlarms, items.map((e) => jsonEncode(e.toJson())).toList());
+
+  List<RadioRecording> getRecordings() {
+    final raw = _prefs.getStringList(_kRecordings) ?? [];
+    return raw
+        .map((e) => RadioRecording.fromJson(jsonDecode(e) as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> saveRecordings(List<RadioRecording> items) =>
+      _prefs.setStringList(_kRecordings, items.map((e) => jsonEncode(e.toJson())).toList());
 
   String exportBackupJson() {
     final payload = {
@@ -110,6 +149,7 @@ class StorageService {
       'customRadios': getCustomRadios().map((e) => e.toJson()).toList(),
       'customTvChannels': getCustomTvChannels().map((e) => e.toJson()).toList(),
       'customPodcasts': getCustomPodcasts().map((e) => e.toJson()).toList(),
+      'alarms': getAlarms().map((e) => e.toJson()).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -148,6 +188,12 @@ class StorageService {
           .map((e) => PodcastShow.fromJson(e as Map<String, dynamic>))
           .toList();
       await saveCustomPodcasts(list);
+    }
+    if (data['alarms'] is List) {
+      final list = (data['alarms'] as List)
+          .map((e) => RadioAlarm.fromJson(e as Map<String, dynamic>))
+          .toList();
+      await saveAlarms(list);
     }
   }
 }

@@ -4,6 +4,7 @@ import '../core/app_theme.dart';
 import '../models/media_models.dart';
 import '../providers/app_provider.dart';
 import '../widgets/media_artwork.dart';
+import '../widgets/ui_kit.dart';
 
 class PodcastDetailScreen extends StatefulWidget {
   final PodcastShow show;
@@ -63,6 +64,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
     final app = context.watch<AppProvider>();
     final isFollowed = app.isPodcastFollowed(_show.id);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tint = AppColors.categoryAccent(_show.genre);
 
     return Scaffold(
       appBar: AppBar(
@@ -79,43 +81,74 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
         ],
       ),
       body: RefreshIndicator(
+        color: tint,
         onRefresh: _loadFeed,
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      tint.withValues(alpha: isDark ? 0.22 : 0.12),
+                      isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadii.xl),
+                  border: Border.all(
+                    color: tint.withValues(alpha: isDark ? 0.35 : 0.22),
+                  ),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        MediaArtwork(
-                          imageUrl: _show.artworkUrl,
-                          fallbackLabel: _show.title,
-                          size: 112,
-                          borderRadius: 20,
-                          fallbackIcon: Icons.podcasts_rounded,
+                        Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: tint.withValues(alpha: 0.28),
+                                blurRadius: 18,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: MediaArtwork(
+                            imageUrl: _show.artworkUrl,
+                            fallbackLabel: _show.title,
+                            size: 112,
+                            borderRadius: 20,
+                            category: _show.genre,
+                            fallbackIcon: Icons.podcasts_rounded,
+                          ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              MetaPill(label: app.s.categoryLabel(_show.genre), color: tint),
+                              const SizedBox(height: 8),
                               Text(
                                 _show.title,
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w800),
+                                    ?.copyWith(fontWeight: FontWeight.w900),
                               ),
                               if (_show.author.isNotEmpty) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   _show.author,
-                                  style: const TextStyle(
-                                    color: AppColors.accent,
+                                  style: TextStyle(
+                                    color: tint,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 13,
                                   ),
@@ -124,12 +157,17 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                               const SizedBox(height: 12),
                               FilledButton.icon(
                                 onPressed: () => app.togglePodcastFollow(_show),
-                                icon: Icon(isFollowed ? Icons.check_rounded : Icons.add_rounded, size: 18),
+                                icon: Icon(
+                                  isFollowed ? Icons.check_rounded : Icons.add_rounded,
+                                  size: 18,
+                                ),
                                 label: Text(isFollowed ? app.s.followed : app.s.follow),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: isFollowed ? AppColors.teal : AppColors.accent,
                                   foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(AppRadii.md),
+                                  ),
                                 ),
                               ),
                             ],
@@ -138,25 +176,28 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                       ],
                     ),
                     if (_show.description.isNotEmpty) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       Text(
                         _show.description,
                         maxLines: 5,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.5,
+                          fontSize: 13,
+                          height: 1.55,
                           color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 22),
-                    Text(
-                      '${app.s.episodes} (${_episodes.length})',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                    ),
                   ],
                 ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: AtheerSectionHeader(
+                title: app.s.episodes,
+                accentColor: tint,
+                badgeText: '${_episodes.length}',
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
               ),
             ),
             if (_isLoading)
@@ -165,196 +206,223 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
               )
             else if (_error != null)
               SliverFillRemaining(
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.rss_feed_rounded, size: 48, color: AppColors.liveRed),
-                      const SizedBox(height: 10),
-                      Text(_error!),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: _loadFeed,
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: Text(app.s.retry),
-                      ),
-                    ],
-                  ),
+                child: AtheerEmptyState(
+                  icon: Icons.rss_feed_rounded,
+                  title: _error!,
+                  color: AppColors.liveRed,
+                  actionLabel: app.s.retry,
+                  onAction: _loadFeed,
                 ),
               )
             else if (_episodes.isEmpty)
-              SliverFillRemaining(child: Center(child: Text(app.s.noEpisodes)))
+              SliverFillRemaining(
+                child: AtheerEmptyState(
+                  icon: Icons.podcasts_rounded,
+                  title: app.s.noEpisodes,
+                  color: tint,
+                ),
+              )
             else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 108),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, idx) {
                       final ep = _episodes[idx];
-                      final isPlaying = app.audio.currentId == ep.id && app.audio.isPlaying;
+                      final isCurrent = app.audio.currentId == ep.id;
+                      final isPlaying = isCurrent && app.audio.isPlaying;
                       final savedSec = app.getEpisodeProgress(ep.id);
                       final done = app.isEpisodeCompleted(ep.id);
                       final durLabel = _formatDuration(ep.duration);
                       final isDownloaded = app.isEpisodeDownloaded(ep.id);
                       final isDownloading = app.downloads.isDownloading(ep.id);
                       final dlProgress = app.downloads.progressOf(ep.id);
+                      final epRatio = (!done && savedSec > 0 && ep.duration.inSeconds > 0)
+                          ? (savedSec / ep.duration.inSeconds).clamp(0.0, 1.0)
+                          : 0.0;
 
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
-                          onTap: () {
-                            if (app.audio.currentId == ep.id) {
-                              app.audio.togglePlayPause();
-                            } else {
-                              app.playEpisodeSmart(ep, startSeconds: done ? 0 : savedSec);
-                            }
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: isPlaying
-                                        ? AppColors.accent
-                                        : AppColors.accent.withValues(alpha: 0.14),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                    color: isPlaying ? Colors.white : AppColors.accent,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        ep.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                      return PressScale(
+                        onTap: () {
+                          if (isCurrent) {
+                            app.audio.togglePlayPause();
+                          } else {
+                            app.playEpisodeSmart(ep, startSeconds: done ? 0 : savedSec);
+                          }
+                        },
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: BoxDecoration(
+                            color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                            borderRadius: BorderRadius.circular(AppRadii.lg),
+                            border: Border.all(
+                              color: isCurrent
+                                  ? tint.withValues(alpha: 0.7)
+                                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                              width: isCurrent ? 1.5 : 1,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        gradient: isPlaying
+                                            ? LinearGradient(
+                                                colors: AppColors.categoryGradient(_show.genre),
+                                              )
+                                            : null,
+                                        color: isPlaying ? null : tint.withValues(alpha: 0.14),
+                                        shape: BoxShape.circle,
                                       ),
-                                      if (ep.description.isNotEmpty) ...[
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          ep.description,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: isDark
-                                                ? AppColors.darkTextSecondary
-                                                : AppColors.lightTextSecondary,
-                                          ),
-                                        ),
-                                      ],
-                                      const SizedBox(height: 8),
-                                      Row(
+                                      child: Icon(
+                                        isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                        color: isPlaying ? Colors.white : tint,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          if (durLabel.isNotEmpty) ...[
-                                            const Icon(Icons.schedule_rounded, size: 13),
-                                            const SizedBox(width: 4),
-                                            Text(durLabel, style: const TextStyle(fontSize: 11.5)),
-                                            const SizedBox(width: 10),
-                                          ],
-                                          if (isDownloaded) ...[
-                                            const Icon(Icons.offline_pin_rounded,
-                                                size: 14, color: AppColors.teal),
-                                            const SizedBox(width: 4),
+                                          Text(
+                                            ep.title,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13.8,
+                                              color: isCurrent ? tint : null,
+                                            ),
+                                          ),
+                                          if (ep.description.isNotEmpty) ...[
+                                            const SizedBox(height: 4),
                                             Text(
-                                              app.s.downloaded,
-                                              style: const TextStyle(
-                                                color: AppColors.teal,
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w700,
+                                              ep.description,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: isDark
+                                                    ? AppColors.darkTextSecondary
+                                                    : AppColors.lightTextSecondary,
                                               ),
                                             ),
-                                            const SizedBox(width: 10),
                                           ],
-                                          if (done)
-                                            Row(
-                                              children: [
-                                                const Icon(Icons.check_circle_rounded,
-                                                    size: 14, color: AppColors.indigo),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  app.s.completed,
-                                                  style: const TextStyle(
-                                                    color: AppColors.indigo,
-                                                    fontSize: 11.5,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
+                                          const SizedBox(height: 8),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 4,
+                                            crossAxisAlignment: WrapCrossAlignment.center,
+                                            children: [
+                                              if (durLabel.isNotEmpty)
+                                                Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      Icons.schedule_rounded,
+                                                      size: 13,
+                                                      color: isDark
+                                                          ? AppColors.darkTextSecondary
+                                                          : AppColors.lightTextSecondary,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      durLabel,
+                                                      style: const TextStyle(
+                                                        fontSize: 11.2,
+                                                        fontWeight: FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                              ],
-                                            ),
+                                              if (isDownloaded)
+                                                MetaPill(
+                                                  label: app.s.downloaded,
+                                                  color: AppColors.teal,
+                                                ),
+                                              if (done)
+                                                MetaPill(
+                                                  label: app.s.completed,
+                                                  color: AppColors.indigo,
+                                                ),
+                                            ],
+                                          ),
                                         ],
                                       ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                if (isDownloading)
-                                  SizedBox(
-                                    width: 36,
-                                    height: 36,
-                                    child: Center(
-                                      child: SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          value: dlProgress > 0 ? dlProgress : null,
-                                          strokeWidth: 2.5,
-                                          color: AppColors.teal,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    if (isDownloading)
+                                      SizedBox(
+                                        width: 36,
+                                        height: 36,
+                                        child: Center(
+                                          child: SizedBox(
+                                            width: 22,
+                                            height: 22,
+                                            child: CircularProgressIndicator(
+                                              value: dlProgress > 0 ? dlProgress : null,
+                                              strokeWidth: 2.5,
+                                              color: AppColors.teal,
+                                            ),
+                                          ),
                                         ),
+                                      )
+                                    else
+                                      IconButton(
+                                        tooltip: isDownloaded ? app.s.delete : app.s.download,
+                                        icon: Icon(
+                                          isDownloaded
+                                              ? Icons.delete_outline_rounded
+                                              : Icons.download_for_offline_outlined,
+                                          color: isDownloaded ? AppColors.liveRed : AppColors.teal,
+                                        ),
+                                        onPressed: () async {
+                                          if (isDownloaded) {
+                                            await app.deleteDownloadedEpisode(ep.id);
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text(app.s.downloadDeleted)),
+                                              );
+                                            }
+                                          } else {
+                                            try {
+                                              await app.downloadEpisode(ep);
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(content: Text(app.s.offlineReady)),
+                                                );
+                                              }
+                                            } catch (_) {
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(app.s.downloadFailed),
+                                                    backgroundColor: AppColors.liveRed,
+                                                  ),
+                                                );
+                                              }
+                                            }
+                                          }
+                                        },
                                       ),
-                                    ),
-                                  )
-                                else
-                                  IconButton(
-                                    tooltip: isDownloaded ? app.s.delete : app.s.download,
-                                    icon: Icon(
-                                      isDownloaded
-                                          ? Icons.delete_outline_rounded
-                                          : Icons.download_for_offline_outlined,
-                                      color: isDownloaded ? AppColors.liveRed : AppColors.teal,
-                                    ),
-                                    onPressed: () async {
-                                      if (isDownloaded) {
-                                        await app.deleteDownloadedEpisode(ep.id);
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(content: Text(app.s.downloadDeleted)),
-                                          );
-                                        }
-                                      } else {
-                                        try {
-                                          await app.downloadEpisode(ep);
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text(app.s.offlineReady)),
-                                            );
-                                          }
-                                        } catch (_) {
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                content: Text(app.s.downloadFailed),
-                                                backgroundColor: AppColors.liveRed,
-                                              ),
-                                            );
-                                          }
-                                        }
-                                      }
-                                    },
-                                  ),
-                              ],
-                            ),
+                                  ],
+                                ),
+                              ),
+                              if (epRatio > 0)
+                                LinearProgressIndicator(
+                                  value: epRatio,
+                                  minHeight: 3,
+                                  backgroundColor: Colors.transparent,
+                                  valueColor: AlwaysStoppedAnimation<Color>(tint),
+                                ),
+                            ],
                           ),
                         ),
                       );

@@ -8,6 +8,7 @@ class RadioStation {
   final String country;
   final String countryCode;
   final String category;
+  final String language;
   final int bitrate;
   final String tags;
   final bool isCustom;
@@ -21,6 +22,7 @@ class RadioStation {
     this.country = 'Egypt',
     this.countryCode = 'EG',
     this.category = 'general',
+    this.language = '',
     this.bitrate = 128,
     this.tags = '',
     this.isCustom = false,
@@ -35,6 +37,7 @@ class RadioStation {
         'country': country,
         'countryCode': countryCode,
         'category': category,
+        'language': language,
         'bitrate': bitrate,
         'tags': tags,
         'isCustom': isCustom,
@@ -49,6 +52,7 @@ class RadioStation {
         country: json['country'] as String? ?? '',
         countryCode: json['countryCode'] as String? ?? 'INT',
         category: json['category'] as String? ?? 'general',
+        language: json['language'] as String? ?? '',
         bitrate: (json['bitrate'] as num?)?.toInt() ?? 0,
         tags: json['tags'] as String? ?? '',
         isCustom: json['isCustom'] as bool? ?? false,
@@ -57,21 +61,37 @@ class RadioStation {
 
   factory RadioStation.fromRadioBrowser(Map<String, dynamic> json) {
     final rawTags = (json['tags'] as String? ?? '').toLowerCase();
+    final rawName = (json['name'] as String? ?? '').toLowerCase();
+    final combined = '$rawTags $rawName';
     String inferredCategory = 'general';
-    if (rawTags.contains('quran') || rawTags.contains('islam') || rawTags.contains('قرآن')) {
+    if (combined.contains('quran') || combined.contains('koran') || combined.contains('islam') || combined.contains('قرآن')) {
       inferredCategory = 'quran';
-    } else if (rawTags.contains('news') || rawTags.contains('أخبار')) {
+    } else if (combined.contains('drama') || combined.contains('theatre') || combined.contains('theater') || combined.contains('old time radio') || combined.contains('مسلسل') || combined.contains('دراما') || combined.contains('مسرح')) {
+      inferredCategory = 'drama';
+    } else if (combined.contains('film') || combined.contains('cinema') || combined.contains('movie') || combined.contains('soundtrack') || combined.contains('أفلام') || combined.contains('سينما')) {
+      inferredCategory = 'films';
+    } else if (combined.contains('kids') || combined.contains('children') || combined.contains('cartoon') || combined.contains('spacetoon') || combined.contains('أطفال')) {
+      inferredCategory = 'kids';
+    } else if (combined.contains('tv') || combined.contains('قناة') || combined.contains('television')) {
+      inferredCategory = 'audio_tv';
+    } else if (combined.contains('tarab') || combined.contains('طرب') || combined.contains('kalthoum') || combined.contains('kulthum') || combined.contains('fairouz') || combined.contains('fayrouz') || combined.contains('halim') || combined.contains('zaman') || combined.contains('زمان')) {
+      inferredCategory = 'tarab';
+    } else if (combined.contains('news') || combined.contains('أخبار')) {
       inferredCategory = 'news';
-    } else if (rawTags.contains('sport')) {
+    } else if (combined.contains('sport') || combined.contains('football') || combined.contains('رياض')) {
       inferredCategory = 'sports';
-    } else if (rawTags.contains('music') || rawTags.contains('pop') || rawTags.contains('arabic')) {
-      inferredCategory = 'music';
-    } else if (rawTags.contains('talk')) {
+    } else if (combined.contains('culture') || combined.contains('ثقاف') || combined.contains('book')) {
+      inferredCategory = 'culture';
+    } else if (combined.contains('talk') || combined.contains('comedy') || combined.contains('variety')) {
       inferredCategory = 'talk';
+    } else if (combined.contains('music') || combined.contains('pop') || combined.contains('hits') || combined.contains('jazz') || combined.contains('rock') || combined.contains('classic') || combined.contains('arabic')) {
+      inferredCategory = 'music';
     }
 
     final resolvedUrl = (json['url_resolved'] as String? ?? '').trim();
     final fallbackUrl = (json['url'] as String? ?? '').trim();
+    final rawLang = (json['language'] as String? ?? '').trim();
+    final primaryLang = rawLang.contains(',') ? rawLang.split(',').first.trim() : rawLang;
 
     return RadioStation(
       id: 'rb_${json['stationuuid'] ?? fallbackUrl.hashCode}',
@@ -81,6 +101,7 @@ class RadioStation {
       country: (json['country'] as String? ?? '').trim(),
       countryCode: (json['countrycode'] as String? ?? 'INT').toUpperCase(),
       category: inferredCategory,
+      language: primaryLang,
       bitrate: (json['bitrate'] as num?)?.toInt() ?? 0,
       tags: rawTags,
       isCustom: false,
@@ -341,6 +362,149 @@ class DownloadedEpisode {
         fileSizeBytes: (json['fileSizeBytes'] as num?)?.toInt() ?? 0,
         durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
         downloadedAtMs: (json['downloadedAtMs'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class RadioAlarm {
+  final String id;
+  final String stationId;
+  final String stationName;
+  final String streamUrl;
+  final String logoUrl;
+  final String country;
+  final int hour;
+  final int minute;
+  final bool enabled;
+  final bool repeatDaily;
+
+  const RadioAlarm({
+    required this.id,
+    required this.stationId,
+    required this.stationName,
+    required this.streamUrl,
+    this.logoUrl = '',
+    this.country = '',
+    required this.hour,
+    required this.minute,
+    this.enabled = true,
+    this.repeatDaily = true,
+  });
+
+  RadioAlarm copyWith({
+    String? id,
+    String? stationId,
+    String? stationName,
+    String? streamUrl,
+    String? logoUrl,
+    String? country,
+    int? hour,
+    int? minute,
+    bool? enabled,
+    bool? repeatDaily,
+  }) =>
+      RadioAlarm(
+        id: id ?? this.id,
+        stationId: stationId ?? this.stationId,
+        stationName: stationName ?? this.stationName,
+        streamUrl: streamUrl ?? this.streamUrl,
+        logoUrl: logoUrl ?? this.logoUrl,
+        country: country ?? this.country,
+        hour: hour ?? this.hour,
+        minute: minute ?? this.minute,
+        enabled: enabled ?? this.enabled,
+        repeatDaily: repeatDaily ?? this.repeatDaily,
+      );
+
+  RadioStation toStation() => RadioStation(
+        id: stationId,
+        name: stationName,
+        streamUrl: streamUrl,
+        logoUrl: logoUrl,
+        country: country,
+      );
+
+  String get formattedTime24 =>
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'stationId': stationId,
+        'stationName': stationName,
+        'streamUrl': streamUrl,
+        'logoUrl': logoUrl,
+        'country': country,
+        'hour': hour,
+        'minute': minute,
+        'enabled': enabled,
+        'repeatDaily': repeatDaily,
+      };
+
+  factory RadioAlarm.fromJson(Map<String, dynamic> json) => RadioAlarm(
+        id: json['id'] as String? ?? '',
+        stationId: json['stationId'] as String? ?? '',
+        stationName: json['stationName'] as String? ?? 'Radio Station',
+        streamUrl: json['streamUrl'] as String? ?? '',
+        logoUrl: json['logoUrl'] as String? ?? '',
+        country: json['country'] as String? ?? '',
+        hour: ((json['hour'] as num?)?.toInt() ?? 7).clamp(0, 23),
+        minute: ((json['minute'] as num?)?.toInt() ?? 0).clamp(0, 59),
+        enabled: json['enabled'] as bool? ?? true,
+        repeatDaily: json['repeatDaily'] as bool? ?? true,
+      );
+}
+
+class RadioRecording {
+  final String id;
+  final String stationId;
+  final String stationName;
+  final String stationLogo;
+  final String filePath;
+  final int fileSizeBytes;
+  final int durationSeconds;
+  final int recordedAtMs;
+
+  const RadioRecording({
+    required this.id,
+    required this.stationId,
+    required this.stationName,
+    this.stationLogo = '',
+    required this.filePath,
+    required this.fileSizeBytes,
+    this.durationSeconds = 0,
+    required this.recordedAtMs,
+  });
+
+  PodcastEpisode toEpisode({String subtitle = 'Local Recording'}) => PodcastEpisode(
+        id: 'rec_$id',
+        podcastId: 'local_recordings',
+        podcastTitle: subtitle,
+        podcastArtwork: stationLogo,
+        title: stationName,
+        audioUrl: filePath,
+        duration: Duration(seconds: durationSeconds),
+        pubDate: DateTime.fromMillisecondsSinceEpoch(recordedAtMs),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'stationId': stationId,
+        'stationName': stationName,
+        'stationLogo': stationLogo,
+        'filePath': filePath,
+        'fileSizeBytes': fileSizeBytes,
+        'durationSeconds': durationSeconds,
+        'recordedAtMs': recordedAtMs,
+      };
+
+  factory RadioRecording.fromJson(Map<String, dynamic> json) => RadioRecording(
+        id: json['id'] as String? ?? '',
+        stationId: json['stationId'] as String? ?? '',
+        stationName: json['stationName'] as String? ?? 'Radio Recording',
+        stationLogo: json['stationLogo'] as String? ?? '',
+        filePath: json['filePath'] as String? ?? '',
+        fileSizeBytes: (json['fileSizeBytes'] as num?)?.toInt() ?? 0,
+        durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+        recordedAtMs: (json['recordedAtMs'] as num?)?.toInt() ?? 0,
       );
 }
 

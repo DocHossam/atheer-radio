@@ -17,7 +17,7 @@ class HomeShell extends StatelessWidget {
     final app = context.watch<AppProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final pages = const [
+    const pages = [
       HomeScreen(),
       RadioScreen(),
       TvScreen(),
@@ -42,42 +42,49 @@ class HomeShell extends StatelessWidget {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
+          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
           border: Border(
             top: BorderSide(
               color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+              width: 1,
             ),
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
         ),
         child: NavigationBar(
           selectedIndex: app.currentNavIndex,
           onDestinationSelected: app.setNavIndex,
-          backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          indicatorColor: AppColors.accent.withValues(alpha: 0.18),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           destinations: [
             NavigationDestination(
               icon: const Icon(Icons.home_outlined),
-              selectedIcon: const Icon(Icons.home_rounded, color: AppColors.accent),
+              selectedIcon: const Icon(Icons.home_rounded),
               label: app.s.navHome,
             ),
             NavigationDestination(
               icon: const Icon(Icons.radio_outlined),
-              selectedIcon: const Icon(Icons.radio_rounded, color: AppColors.accent),
+              selectedIcon: const Icon(Icons.radio_rounded),
               label: app.s.navRadio,
             ),
             NavigationDestination(
               icon: const Icon(Icons.live_tv_outlined),
-              selectedIcon: const Icon(Icons.live_tv_rounded, color: AppColors.accent),
+              selectedIcon: const Icon(Icons.live_tv_rounded),
               label: app.s.navTv,
             ),
             NavigationDestination(
               icon: const Icon(Icons.podcasts_outlined),
-              selectedIcon: const Icon(Icons.podcasts_rounded, color: AppColors.accent),
+              selectedIcon: const Icon(Icons.podcasts_rounded),
               label: app.s.navPodcasts,
             ),
             NavigationDestination(
               icon: const Icon(Icons.library_music_outlined),
-              selectedIcon: const Icon(Icons.library_music_rounded, color: AppColors.accent),
+              selectedIcon: const Icon(Icons.library_music_rounded),
               label: app.s.navLibrary,
             ),
           ],

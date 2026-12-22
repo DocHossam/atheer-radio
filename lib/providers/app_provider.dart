@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import '../core/l10n.dart';
 import '../data/seed_data.dart';
 import '../models/media_models.dart';
+import '../services/alarm_service.dart';
 import '../services/api_service.dart';
 import '../services/audio_controller.dart';
+import '../services/backup_share_service.dart';
 import '../services/download_service.dart';
+import '../services/recording_service.dart';
 import '../services/storage_service.dart';
 
 class AppProvider extends ChangeNotifier {
@@ -12,10 +15,14 @@ class AppProvider extends ChangeNotifier {
   final ApiService api;
   final AudioController audio;
   final DownloadService downloads;
+  final AlarmService alarmService;
+  final RecordingService recording;
+  final BackupShareService backupShare;
 
   String _language = 'ar';
   bool _isDarkMode = true;
   int _currentNavIndex = 0;
+  String _selectedRadioCategory = 'all';
 
   // Favorites & saved IDs
   Set<String> _favoriteRadioIds = {};
@@ -27,11 +34,13 @@ class AppProvider extends ChangeNotifier {
   List<TvChannel> _customTvChannels = [];
   List<PodcastShow> _customPodcasts = [];
 
-  // Recents, progress & offline downloads
+  // Recents, progress, offline downloads, alarms & recordings
   List<RecentItem> _recents = [];
   Map<String, int> _episodeProgress = {};
   Set<String> _completedEpisodes = {};
   List<DownloadedEpisode> _downloads = [];
+  List<RadioAlarm> _alarms = [];
+  List<RadioRecording> _recordings = [];
 
   // Radio Browser directory state
   List<RadioStation> _directoryStations = [];
@@ -50,19 +59,36 @@ class AppProvider extends ChangeNotifier {
     required this.api,
     required this.audio,
     required this.downloads,
-  }) {
+    AlarmService? alarmService,
+    RecordingService? recording,
+    BackupShareService? backupShare,
+  })  : alarmService = alarmService ?? AlarmService(),
+        recording = recording ?? RecordingService(),
+        backupShare = backupShare ?? BackupShareService() {
     _loadInitial();
+    audio.dataUsage.onPersist = (dailyDate, dailyBytes, totalBytes) =>
+        storage.saveDataUsage(
+          dailyDate: dailyDate,
+          dailyBytes: dailyBytes,
+          totalBytes: totalBytes,
+        );
     audio.addListener(notifyListeners);
     downloads.addListener(notifyListeners);
+    this.recording.addListener(notifyListeners);
     audio.onRadioPlayed = _recordRadioRecent;
     audio.onEpisodePlayed = _recordEpisodeRecent;
     audio.onEpisodeProgress = _saveEpisodeProgress;
+    this.alarmService.onAlarmTriggered = _handleAlarmTriggered;
+    this.alarmService.syncInAppTimers(_alarms);
+    this.alarmService.consumePendingLaunchPayload();
   }
 
   @override
   void dispose() {
     audio.removeListener(notifyListeners);
     downloads.removeListener(notifyListeners);
+    recording.removeListener(notifyListeners);
+    alarmService.dispose();
     super.dispose();
   }
 
@@ -79,6 +105,14 @@ class AppProvider extends ChangeNotifier {
     _episodeProgress = storage.getEpisodeProgress();
     _completedEpisodes = storage.getCompletedEpisodes();
     _downloads = storage.getDownloads().where((d) => downloads.fileExists(d.localPath)).toList();
+    _alarms = storage.getAlarms();
+    _recordings =
+        storage.getRecordings().where((r) => recording.fileExists(r.filePath)).toList();
+    audio.dataUsage.loadPersisted(
+      dailyDate: storage.getDataUsageDailyDate(),
+      dailyBytes: storage.getDataUsageDailyBytes(),
+      totalBytes: storage.getDataUsageTotalBytes(),
+    );
   }
 
   // Getters
@@ -87,6 +121,7 @@ class AppProvider extends ChangeNotifier {
   AppStrings get s => AppStrings(isArabic);
   bool get isDarkMode => _isDarkMode;
   int get currentNavIndex => _currentNavIndex;
+  String get selectedRadioCategory => _selectedRadioCategory;
 
   List<RadioStation> get allRadios => [..._customRadios, ...SeedData.radioStations];
   List<RadioStation> get customRadios => List.unmodifiable(_customRadios);
@@ -141,6 +176,18 @@ class AppProvider extends ChangeNotifier {
   void setNavIndex(int idx) {
     if (_currentNavIndex == idx) return;
     _currentNavIndex = idx;
+    notifyListeners();
+  }
+
+  void setSelectedRadioCategory(String category) {
+    if (_selectedRadioCategory == category) return;
+    _selectedRadioCategory = category;
+    notifyListeners();
+  }
+
+  void openRadioCategory(String category) {
+    _selectedRadioCategory = category;
+    _currentNavIndex = 1;
     notifyListeners();
   }
 
@@ -437,9 +484,187 @@ class AppProvider extends ChangeNotifier {
   // Backup & Restore
   String exportBackupJson() => storage.exportBackupJson();
 
+  Future<void> shareBackupJson({Rect? sharePositionOrigin}) async {
+    await backupShare.shareBackupJson(
+      exportBackupJson(),
+      subject: s.backupShareSubject,
+      sharePositionOrigin: sharePositionOrigin,
+    );
+  }
+
   Future<void> importBackupJson(String jsonString) async {
     await storage.importBackupJson(jsonString);
     _loadInitial();
+    await _rescheduleAllAlarms();
     notifyListeners();
+  }
+
+  // Radio Alarms
+  List<RadioAlarm> get alarms => List.unmodifiable(_alarms);
+
+  RadioAlarm? get nextEnabledAlarm {
+    final enabled = _alarms.where((a) => a.enabled).toList();
+    if (enabled.isEmpty) return null;
+    final now = DateTime.now();
+    enabled.sort((a, b) {
+      final na = AlarmService.computeNextOccurrence(hour: a.hour, minute: a.minute, now: now);
+      final nb = AlarmService.computeNextOccurrence(hour: b.hour, minute: b.minute, now: now);
+      return na.compareTo(nb);
+    });
+    return enabled.first;
+  }
+
+  List<RadioStation> get alarmSelectableStations {
+    final favs = favoriteRadios;
+    final favIds = favs.map((e) => e.id).toSet();
+    final others = allRadios.where((r) => !favIds.contains(r.id)).toList();
+    return [...favs, ...others];
+  }
+
+  Future<void> addOrUpdateAlarm(RadioAlarm alarm) async {
+    await alarmService.requestPermissions();
+    final idx = _alarms.indexWhere((a) => a.id == alarm.id);
+    if (idx >= 0) {
+      _alarms[idx] = alarm;
+    } else {
+      _alarms.add(alarm);
+    }
+    await storage.saveAlarms(_alarms);
+    if (alarm.enabled) {
+      await alarmService.scheduleAlarmNotification(
+        alarm,
+        title: s.alarmNotifTitle,
+        body: s.alarmNotifBody(alarm.stationName),
+      );
+    } else {
+      await alarmService.cancelAlarmNotification(alarm.id);
+    }
+    alarmService.syncInAppTimers(_alarms);
+    notifyListeners();
+  }
+
+  Future<void> toggleAlarmEnabled(String alarmId, bool enabled) async {
+    final idx = _alarms.indexWhere((a) => a.id == alarmId);
+    if (idx < 0) return;
+    final updated = _alarms[idx].copyWith(enabled: enabled);
+    await addOrUpdateAlarm(updated);
+  }
+
+  Future<void> deleteAlarm(String alarmId) async {
+    _alarms.removeWhere((a) => a.id == alarmId);
+    await storage.saveAlarms(_alarms);
+    await alarmService.cancelAlarmNotification(alarmId);
+    alarmService.syncInAppTimers(_alarms);
+    notifyListeners();
+  }
+
+  Future<void> _rescheduleAllAlarms() async {
+    for (final alarm in _alarms) {
+      if (alarm.enabled) {
+        await alarmService.scheduleAlarmNotification(
+          alarm,
+          title: s.alarmNotifTitle,
+          body: s.alarmNotifBody(alarm.stationName),
+        );
+      } else {
+        await alarmService.cancelAlarmNotification(alarm.id);
+      }
+    }
+    alarmService.syncInAppTimers(_alarms);
+  }
+
+  Future<void> _handleAlarmTriggered(
+    String alarmId,
+    String stationId, {
+    required bool fromTap,
+  }) async {
+    RadioAlarm? matchedAlarm;
+    for (final a in _alarms) {
+      if (a.id == alarmId) {
+        matchedAlarm = a;
+        break;
+      }
+    }
+
+    RadioStation? station;
+    if (matchedAlarm != null) {
+      station = matchedAlarm.toStation();
+    } else {
+      for (final r in [...allRadios, ..._directoryStations]) {
+        if (r.id == stationId) {
+          station = r;
+          break;
+        }
+      }
+    }
+
+    if (matchedAlarm != null && !fromTap) {
+      await alarmService.showAlarmNowNotification(
+        matchedAlarm,
+        title: s.alarmNotifTitle,
+        body: s.alarmNotifBody(matchedAlarm.stationName),
+      );
+    }
+
+    if (matchedAlarm != null && !matchedAlarm.repeatDaily && matchedAlarm.enabled) {
+      final idx = _alarms.indexWhere((a) => a.id == matchedAlarm!.id);
+      if (idx >= 0) {
+        _alarms[idx] = matchedAlarm.copyWith(enabled: false);
+        await storage.saveAlarms(_alarms);
+        await alarmService.cancelAlarmNotification(matchedAlarm.id);
+        alarmService.syncInAppTimers(_alarms);
+        notifyListeners();
+      }
+    }
+
+    if (station != null) {
+      await audio.playRadio(station);
+    }
+  }
+
+  // Live Radio Recordings
+  List<RadioRecording> get recordings => List.unmodifiable(_recordings);
+
+  Future<void> startRecordingStation(RadioStation station) async {
+    await recording.startRecording(
+      station,
+      onUnexpectedFinish: (saved) async {
+        _recordings.insert(0, saved);
+        await storage.saveRecordings(_recordings);
+        notifyListeners();
+      },
+    );
+  }
+
+  Future<RadioRecording?> stopRecording() async {
+    final saved = await recording.stopRecording();
+    if (saved != null) {
+      _recordings.insert(0, saved);
+      await storage.saveRecordings(_recordings);
+      notifyListeners();
+    }
+    return saved;
+  }
+
+  Future<void> deleteRecording(String recordingId) async {
+    RadioRecording? target;
+    for (final r in _recordings) {
+      if (r.id == recordingId) {
+        target = r;
+        break;
+      }
+    }
+    if (target == null) return;
+    await recording.deleteFile(target.filePath);
+    _recordings.removeWhere((r) => r.id == recordingId);
+    await storage.saveRecordings(_recordings);
+    notifyListeners();
+  }
+
+  Future<void> playRecording(RadioRecording rec) async {
+    await audio.playEpisode(
+      rec.toEpisode(subtitle: s.localRecording),
+      localPath: rec.filePath,
+    );
   }
 }
